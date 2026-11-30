@@ -2897,10 +2897,10 @@ $('#authPassword').addEventListener('keydown',e => {
 
 document.body.classList.add('auth-locked');
 showLoginScreen();
-
 supabaseClient.auth.onAuthStateChange((event,session) => {
 
   if(event === 'PASSWORD_RECOVERY'){
+
     document.body.classList.remove('auth-locked');
 
     document.querySelectorAll('.screen')
@@ -2911,13 +2911,17 @@ supabaseClient.auth.onAuthStateChange((event,session) => {
     return;
   }
 
+  // Don't let the recovery session immediately switch
+  // the user into the normal BookShelf app.
+  if($('#resetPassword')?.classList.contains('active'))
+    return;
+
   if(session)
     showAppAfterLogin();
 
   else if(event === 'SIGNED_OUT')
     showLoginScreen();
 });
-
 supabaseClient.auth.getSession().then(({data,error}) => {
 
   if(error){
