@@ -527,7 +527,7 @@ function shelfSpineCard(book,index){
     ? `<img class="shelfSpineImage" src="${esc(book.spineImage)}" alt="" onerror="this.style.display='none'">`
     : '';
   return `
-    <button class="shelfBook" type="button"
+    <button class="shelfBook ${book.spineImage ? 'hasCustomSpine' : ''}" type="button"
       style="--spine-width:${width}px;--spine-height:${height}px;--spine-color:${shelfColor(book)}"
       aria-label="Open ${title}"
       onclick="openShelfBook('${esc(book.id)}',this)">
