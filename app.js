@@ -3639,6 +3639,7 @@ async function loadFamily(){
       status.textContent = incoming.length
         ? 'Accept an invitation above, or create your own family.'
         : 'You are not currently part of a Family Library.';
+      if(shelfCandidates.length) renderShelfResults();
       return;
     }
 
@@ -3730,6 +3731,7 @@ async function loadFamily(){
 
     workspace.classList.remove('hidden');
     status.textContent = '';
+    if(shelfCandidates.length) renderShelfResults();
 
   }catch(error){
     console.error('Family Library load failed:',error);
