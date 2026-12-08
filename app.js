@@ -43,6 +43,7 @@ async function startRealtimeSync(user) {
             title: book.title,
             author: book.author,
             cover: book.cover,
+            spineImage: book.spine_image || '',
             publisher: book.publisher,
             year: book.year,
             description: book.description,
@@ -210,6 +211,7 @@ async function save(){
           title: book.title || 'Untitled',
           author: book.author || null,
           cover: book.cover || null,
+          spine_image: book.spineImage || null,
           publisher: book.publisher || null,
           year: book.year ? String(book.year) : null,
           description: book.description || null,
@@ -868,7 +870,7 @@ async function loadCropperLibrary(){
 }
 
 
-function cropManualCover(file){
+function cropManualCover(file, aspectRatio=2/3, cropTitle='Crop Book Cover', cropHint='Move and zoom the photo to fit the front cover.'){
 
   return new Promise(async (resolve,reject) => {
 
@@ -933,7 +935,7 @@ function cropManualCover(file){
         ">
 
           <h2 style="margin:0 0 8px;">
-            Crop Book Cover
+            ${esc(cropTitle)}
           </h2>
 
           <p style="
@@ -941,7 +943,7 @@ function cropManualCover(file){
             color:#68727a;
             margin:0 0 14px;
           ">
-            Move and zoom the photo to fit the front cover.
+            ${esc(cropHint)}
           </p>
 
           <div style="
@@ -1010,7 +1012,7 @@ function cropManualCover(file){
 
           cropper = new Cropper(image, {
 
-            aspectRatio: 2 / 3,
+            aspectRatio: aspectRatio,
             viewMode: 1,
             dragMode: 'move',
             autoCropArea: 0.92,
@@ -1207,6 +1209,32 @@ async function handleManualCoverSelected(event){
     input.value='';
   }
 }
+async function uploadManualSpine(file){
+  if(!file || !file.type || !file.type.startsWith('image/')) throw new Error('Please select an image file.');
+  if(file.size>8*1024*1024) throw new Error('The selected image is larger than 8 MB.');
+  const {data:sd,error:se}=await supabaseClient.auth.getSession(); if(se)throw se;
+  const user=sd.session?.user; if(!user)throw new Error('You must be signed in to upload a spine image.');
+  let ext=file.name.split('.').pop().toLowerCase(); if(!['jpg','jpeg','png','webp'].includes(ext))ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';
+  const path=user.id+'/spines/'+crypto.randomUUID()+'.'+ext;
+  const {error}=await supabaseClient.storage.from('book-covers').upload(path,file,{contentType:file.type||'image/jpeg',upsert:false}); if(error)throw error;
+  const {data}=supabaseClient.storage.from('book-covers').getPublicUrl(path); if(!data?.publicUrl)throw new Error('Could not create the spine image URL.'); return data.publicUrl;
+}
+function openSpineCamera(){const i=$('#manualSpineInput');if(i){i.setAttribute('accept','image/*');i.setAttribute('capture','environment');i.click();}}
+function openSpineFilePicker(){const i=$('#manualSpineInput');if(i){i.setAttribute('accept','image/*');i.removeAttribute('capture');i.click();}}
+async function handleManualSpineSelected(event){
+  const input=event.target,file=input.files&&input.files[0];if(!file)return;
+  const book=books.find(x=>x.id===input.dataset.bookId);if(!book){alert('Could not find that book.');input.value='';return;}
+  try{
+    $('#detailsContent').querySelectorAll('button').forEach(x=>x.disabled=true);
+    showAppNotification('Preparing spine photo…','info');
+    const cropped=await cropManualCover(file,1/5,'Crop Book Spine','Position the actual spine inside the narrow crop area.');
+    if(!cropped){showDetails(book.id);return;}
+    showAppNotification('Uploading spine image…','info');book.spineImage=await uploadManualSpine(cropped);await save();
+    showAppNotification('Book spine image saved!','success',3000);showDetails(book.id);
+  }catch(error){console.error('Book spine upload failed:',error);alert('Could not save the spine image.\n\n'+(error.message||'Unknown error'));showDetails(book.id);}
+  finally{input.value='';}
+}
+async function removeBookSpine(id){const b=books.find(x=>x.id===id);if(!b||!b.spineImage)return;if(!confirm('Remove the custom spine image?'))return;b.spineImage='';await save();showDetails(id);}
 /* =========================================================
    BOOK DETAILS
 ========================================================= */
@@ -1291,6 +1319,20 @@ function showDetails(id){
       data-book-id="${esc(b.id)}"
     >
 
+    <section class="spineUploadPanel">
+      <h3>Book Spine</h3>
+      <div class="spineUploadPreview">
+        ${b.spineImage ? `<img src="${esc(b.spineImage)}" alt="Custom book spine">` : `<div class="spineUploadPlaceholder"><b>${esc(b.title)}</b><small>Generated spine</small></div>`}
+      </div>
+      <p>Upload a photo of the actual book spine. Otherwise BookShelf will generate one using the title.</p>
+      <div class="spineUploadButtons">
+        <button class="action" onclick="openSpineCamera()">📷 Take Spine Photo</button>
+        <button class="action" onclick="openSpineFilePicker()">🖼️ Choose Image</button>
+        <button class="action" style="display:${b.spineImage ? 'block' : 'none'}" onclick="removeBookSpine('${b.id}')">Remove Image</button>
+      </div>
+      <input type="file" id="manualSpineInput" accept="image/*" style="display:none" data-book-id="${esc(b.id)}">
+    </section>
+
     <div class="detailActions">
 
       <button class="action primaryAction" onclick="cycleStatus('${b.id}')">
@@ -1367,6 +1409,8 @@ function showDetails(id){
   `;
 
   const coverInput = $('#manualCoverInput');
+  const spineInput = $('#manualSpineInput');
+  if(spineInput) spineInput.addEventListener('change',handleManualSpineSelected);
 
   if(coverInput){
     coverInput.addEventListener(
@@ -3007,6 +3051,7 @@ async function showAppAfterLogin(){
       title:book.title,
       author:book.author,
       cover:book.cover,
+      spineImage:book.spine_image || '',
       publisher:book.publisher,
       year:book.year,
       description:book.description,
