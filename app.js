@@ -1494,7 +1494,7 @@ async function removeBook(id){
 
     books = books.filter(x => x.id !== id);
     save();
-    nav('library');
+    nav(destination === 'family' ? 'family' : 'library');
 
   }catch(error){
 
@@ -2605,13 +2605,7 @@ function renderShelfResults(){
         <div class="resultActions">
 
           ${
-            b.existing && b.existing.status === 'Owned'
-              ? `<button class="skipBtn" disabled>Already Owned</button>`
-              : `
-                <button class="addBtn" onclick="toggleShelf(${i})">
-                  ${b.selected ? '✓ Selected' : 'Select'}
-                </button>
-              `
+            `<button class="addBtn" onclick="toggleShelf(${i})">${b.selected ? '✓ Selected' : (b.existing && b.existing.status === 'Owned' ? 'Select for Family' : 'Select')}</button>`
           }
 
           ${
@@ -2630,27 +2624,15 @@ function renderShelfResults(){
   });
 
   html += `
-    <button
-      id="shelfAddSelected"
-      class="primary big"
-      onclick="addSelectedShelf()"
-      style="margin-top:8px"
-    >
-      Add Selected to Owned
-    </button>
+    <button id="shelfAddSelected" class="primary big" onclick="addSelectedShelf('owned')" style="margin-top:8px">Add Selected to Owned</button>
+    <button id="shelfAddFamily" class="primary big" onclick="addSelectedShelf('family')" style="margin-top:8px" ${currentFamilyId ? '' : 'disabled'}>Add Selected to Family Library</button>
+    ${currentFamilyId ? `<button id="shelfAddBoth" class="big" onclick="addSelectedShelf('both')" style="margin-top:8px">Add to Both Libraries</button>` : '<p class="muted">Create or join a Family Library before adding scanned books to it.</p>'}
   `;
 
   $('#shelfResults').innerHTML = html;
 }
 
 function toggleShelf(i){
-
-  if(
-    shelfCandidates[i].existing &&
-    shelfCandidates[i].existing.status === 'Owned'
-  ){
-    return;
-  }
 
   shelfCandidates[i].selected = !shelfCandidates[i].selected;
   renderShelfResults();
@@ -2660,9 +2642,7 @@ function selectAllShelf(v){
 
   shelfCandidates.forEach(x => {
 
-    if(!(x.existing && x.existing.status === 'Owned')){
-      x.selected=v;
-    }
+    x.selected=v;
   });
 
   renderShelfResults();
@@ -2712,11 +2692,16 @@ function manualShelfSearch(i){
    ADD SHELF BOOKS
 ========================================================= */
 
-async function addSelectedShelf(){
+async function addSelectedShelf(destination='owned'){
 
   // Prevent accidental double-clicks while uploads are running.
   if(shelfAddInProgress)
     return;
+
+  if((destination === 'family' || destination === 'both') && !currentFamilyId){
+    showAppNotification('Create or join a Family Library first.','error',4000);
+    return;
+  }
 
   const selected =
     shelfCandidates.filter(b => b.selected === true);
@@ -2733,11 +2718,10 @@ async function addSelectedShelf(){
   shelfAddInProgress = true;
 
   const addButton = $('#shelfAddSelected');
-
-  if(addButton){
-    addButton.disabled = true;
-    addButton.textContent = 'Uploading…';
-  }
+  const familyButton = $('#shelfAddFamily');
+  const bothButton = $('#shelfAddBoth');
+  [addButton,familyButton,bothButton].forEach(button => { if(button) button.disabled = true; });
+  if(addButton) addButton.textContent = 'Adding…';
 
   let added=0;
   let moved=0;
@@ -2774,21 +2758,17 @@ async function addSelectedShelf(){
       );
 
       if(existing){
-
-        if(existing.status === 'Want to Buy'){
-          existing.status='Owned';
-          existing.added=Date.now();
-          moved++;
-
+        if(destination === 'family' || destination === 'both'){
+          existing.familyId = currentFamilyId;
+          existing.personalVisible = destination === 'both';
+          added++;
+        }else if(existing.status === 'Want to Buy'){
+          existing.status='Owned'; existing.added=Date.now(); moved++;
         }else if(existing.status === 'Owned'){
           skipped++;
-
         }else{
-          existing.status='Owned';
-          existing.added=Date.now();
-          moved++;
+          existing.status='Owned'; existing.added=Date.now(); moved++;
         }
-
         continue;
       }
 
@@ -2802,6 +2782,8 @@ async function addSelectedShelf(){
         year:b.year || '',
         description:b.description || '',
         status:'Owned',
+        familyId: destination === 'owned' ? null : currentFamilyId,
+        personalVisible: destination !== 'family',
         added:Date.now(),
         store:'',
         price:'',
@@ -2913,11 +2895,11 @@ async function addSelectedShelf(){
     shelfAddInProgress = false;
 
     const button = $('#shelfAddSelected');
-
-    if(button){
-      button.disabled = false;
-      button.textContent = 'Add Selected to Owned';
-    }
+    const family = $('#shelfAddFamily');
+    const both = $('#shelfAddBoth');
+    if(button){ button.disabled = false; button.textContent = 'Add Selected to Owned'; }
+    if(family) family.disabled = !currentFamilyId;
+    if(both) both.disabled = !currentFamilyId;
   }
 }
 
