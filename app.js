@@ -368,16 +368,18 @@ function esc(s=''){
 
 function counts(){
 
+  const personalBooks = books.filter(b => b.personalVisible !== false);
+
   let o =
-    books.filter(b => b.status === 'Owned').length;
+    personalBooks.filter(b => b.status === 'Owned').length;
 
   let w =
-    books.filter(b => b.status === 'Want to Buy').length;
+    personalBooks.filter(b => b.status === 'Want to Buy').length;
 
   let r =
-    books.filter(b => b.status === 'Read').length;
+    personalBooks.filter(b => b.status === 'Read').length;
 
-  $('#bookCount').textContent = books.length;
+  $('#bookCount').textContent = personalBooks.length;
   $('#ownedCount').textContent = o;
   $('#wantCount').textContent = w;
   $('#readCount').textContent = r;
@@ -461,7 +463,7 @@ function renderAll(){
   counts();
 
   let recent =
-    [...books]
+    [...books.filter(b => b.personalVisible !== false)]
       .sort((a,b) => b.added - a.added)
       .slice(0,6);
 
@@ -479,6 +481,7 @@ function renderAll(){
 
   $('#wantList').innerHTML =
     books
+      .filter(b => b.personalVisible !== false)
       .filter(b => b.status === 'Want to Buy')
       .map(card)
       .join('')
@@ -591,6 +594,7 @@ function renderLibrary(){
 
   let arr =
     books
+      .filter(b => b.personalVisible !== false)
       .filter(b =>
         currentFilter === 'all' ||
         b.status === map[currentFilter]
@@ -1310,6 +1314,20 @@ function showDetails(id){
   >
 </div>
     <div class="field">
+      <label>Book visibility</label>
+      <select id="bookVisibility"
+        style="width:100%;padding:11px;border:1px solid #ddd8d0;border-radius:9px;background:white;"
+        ${!currentFamilyId ? 'disabled' : ''}>
+        <option value="personal" ${!b.familyId ? 'selected' : ''}>Personal Library only</option>
+        <option value="both" ${b.familyId && b.personalVisible !== false ? 'selected' : ''}>Personal + Family Library</option>
+        <option value="family" ${b.familyId && b.personalVisible === false ? 'selected' : ''}>Family Library only</option>
+      </select>
+      ${!currentFamilyId
+        ? '<small>Join or create a Family Library to share this book.</small>'
+        : '<small>Choose where this book appears.</small>'}
+    </div>
+
+    <div class="field">
       <label>Where I bought it</label>
       <input
         id="storeField"
@@ -1385,6 +1403,17 @@ function saveDetails(id){
   b.store = $('#storeField').value;
   b.price = $('#priceField').value;
   b.notes = $('#notesField').value;
+
+  if(currentFamilyId){
+    const visibility = $('#bookVisibility').value;
+    if(visibility === 'personal'){
+      b.familyId = null;
+      b.personalVisible = true;
+    }else{
+      b.familyId = currentFamilyId;
+      b.personalVisible = visibility === 'both';
+    }
+  }
 
   save();
 
