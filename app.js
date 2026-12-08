@@ -328,6 +328,8 @@ function nav(id){
 
   renderAll();
 
+  if(id === 'family') loadFamily();
+
   window.scrollTo({
     top:0,
     behavior:'auto'
@@ -3537,6 +3539,255 @@ async function viewSharedLibrary(ownerId){
 }
 
 
+
+/* =========================================================
+   FAMILY LIBRARY
+========================================================= */
+
+let currentFamilyId = null;
+let currentFamilyRole = null;
+
+async function loadFamily(){
+
+  const status = $('#familyStatus');
+  const setup = $('#familySetup');
+  const workspace = $('#familyWorkspace');
+
+  status.textContent = 'Loading Family Library...';
+  setup.classList.add('hidden');
+  workspace.classList.add('hidden');
+
+  try{
+    const {data:sessionData,error:sessionError} =
+      await supabaseClient.auth.getSession();
+    if(sessionError) throw sessionError;
+
+    const user = sessionData.session?.user;
+    if(!user) throw new Error('Please sign in again.');
+
+    const {data:members,error:memberError} =
+      await supabaseClient
+        .from('family_members')
+        .select('family_id,role')
+        .eq('user_id',user.id);
+
+    if(memberError) throw memberError;
+
+    const {data:invitations,error:inviteError} =
+      await supabaseClient
+        .from('family_invitations')
+        .select('*')
+        .eq('status','pending')
+        .order('created_at',{ascending:false});
+
+    if(inviteError) throw inviteError;
+
+    const incoming = (invitations || []).filter(inv =>
+      String(inv.invited_email || '').toLowerCase() ===
+      String(user.email || '').toLowerCase()
+    );
+
+    const incomingBox = $('#familyIncoming');
+    incomingBox.innerHTML = incoming.length
+      ? incoming.map(inv => `
+          <div class="settingsCard" style="display:block;margin-bottom:10px;">
+            <b>Family invitation</b>
+            <p>You've been invited to join a Family Library.</p>
+            <button class="primary small"
+              onclick="acceptFamilyInvitation('${inv.id}')">
+              Accept Invitation
+            </button>
+          </div>
+        `).join('')
+      : '<p>No pending invitations.</p>';
+
+    if(!members || !members.length){
+      currentFamilyId = null;
+      currentFamilyRole = null;
+      setup.classList.remove('hidden');
+      status.textContent = incoming.length
+        ? 'Accept an invitation above, or create your own family.'
+        : 'You are not currently part of a Family Library.';
+      return;
+    }
+
+    currentFamilyId = members[0].family_id;
+    currentFamilyRole = members[0].role;
+
+    const {data:family,error:familyError} =
+      await supabaseClient
+        .from('families')
+        .select('id,name')
+        .eq('id',currentFamilyId)
+        .single();
+
+    if(familyError) throw familyError;
+
+    const {data:familyMembers,error:familyMembersError} =
+      await supabaseClient
+        .from('family_members')
+        .select('user_id,role,joined_at')
+        .eq('family_id',currentFamilyId);
+
+    if(familyMembersError) throw familyMembersError;
+
+    const {data:familyBooks,error:booksError} =
+      await supabaseClient
+        .from('books')
+        .select('*')
+        .eq('family_id',currentFamilyId)
+        .order('title');
+
+    if(booksError) throw booksError;
+
+    $('#familyName').textContent = family.name;
+    $('#familyMemberCount').textContent =
+      (familyMembers || []).length + ' member' +
+      ((familyMembers || []).length === 1 ? '' : 's');
+
+    $('#familyMembers').innerHTML =
+      (familyMembers || []).map(member => `
+        <div class="settingsCard" style="margin-bottom:8px;">
+          <div>
+            <b>${member.user_id === user.id ? 'You' : 'Family member'}</b>
+            <p>${member.role === 'admin' ? 'Administrator' : 'Member'}</p>
+          </div>
+        </div>
+      `).join('');
+
+    const familyBookRows = familyBooks || [];
+    $('#familyBookCount').textContent =
+      familyBookRows.length + ' shared book' +
+      (familyBookRows.length === 1 ? '' : 's');
+
+    $('#familyBooks').innerHTML = familyBookRows.length
+      ? familyBookRows.map(book => `
+          <article class="book">
+            ${book.cover
+              ? `<img class="cover" src="${esc(book.cover)}" alt="${esc(book.title)} cover">`
+              : '<div class="cover noCover">No cover</div>'}
+            <div class="bookInfo">
+              <div class="bookTitle">${esc(book.title || 'Untitled')}</div>
+              <div class="author">${esc(book.author || 'Unknown author')}</div>
+              <span class="badge">${esc(book.status || 'Owned')}</span>
+            </div>
+          </article>
+        `).join('')
+      : '<div class="empty"><b>No family books yet</b>Books shared with your family will appear here.</div>';
+
+    const pendingForAdmin = (invitations || []).filter(inv =>
+      inv.family_id === currentFamilyId &&
+      String(inv.invited_email || '').toLowerCase() !==
+      String(user.email || '').toLowerCase()
+    );
+
+    $('#familySentInvitations').innerHTML =
+      pendingForAdmin.length
+        ? pendingForAdmin.map(inv => `
+            <p>${esc(inv.invited_email)} — Invitation pending</p>
+          `).join('')
+        : '<p>No pending invitations.</p>';
+
+    $('#familyAdminTools').classList.toggle(
+      'hidden',
+      currentFamilyRole !== 'admin'
+    );
+
+    workspace.classList.remove('hidden');
+    status.textContent = '';
+
+  }catch(error){
+    console.error('Family Library load failed:',error);
+    status.textContent =
+      error.message || 'Could not load Family Library.';
+  }
+}
+
+async function createFamily(){
+
+  const name = $('#newFamilyName').value.trim();
+  if(!name){
+    showAppNotification('Enter a family name first.','error',3000);
+    return;
+  }
+
+  const button = $('#createFamilyBtn');
+  button.disabled = true;
+
+  try{
+    const {data,error} = await supabaseClient.rpc(
+      'create_family',
+      {p_name:name}
+    );
+    if(error) throw error;
+
+    $('#newFamilyName').value = '';
+    showAppNotification('Family created successfully.','success',3000);
+    await loadFamily();
+
+  }catch(error){
+    console.error('Create family failed:',error);
+    showAppNotification(error.message || 'Could not create family.','error',4500);
+  }finally{
+    button.disabled = false;
+  }
+}
+
+async function inviteFamilyMember(){
+
+  if(!currentFamilyId) return;
+
+  const email = $('#familyInviteEmail').value.trim().toLowerCase();
+  if(!email){
+    showAppNotification('Enter an email address.','error',3000);
+    return;
+  }
+
+  const button = $('#familyInviteBtn');
+  button.disabled = true;
+
+  try{
+    const {error} = await supabaseClient.rpc(
+      'invite_family_member',
+      {p_family_id:currentFamilyId,p_email:email}
+    );
+    if(error) throw error;
+
+    $('#familyInviteEmail').value = '';
+    showAppNotification(
+      'Invitation created. The invited person can accept it in BookShelf.',
+      'success',
+      5000
+    );
+    await loadFamily();
+
+  }catch(error){
+    console.error('Family invitation failed:',error);
+    showAppNotification(error.message || 'Could not send invitation.','error',4500);
+  }finally{
+    button.disabled = false;
+  }
+}
+
+async function acceptFamilyInvitation(invitationId){
+
+  try{
+    const {error} = await supabaseClient.rpc(
+      'accept_family_invitation',
+      {p_invitation_id:invitationId}
+    );
+    if(error) throw error;
+
+    showAppNotification('You joined the Family Library.','success',3500);
+    await loadFamily();
+
+  }catch(error){
+    console.error('Accept family invitation failed:',error);
+    showAppNotification(error.message || 'Could not accept invitation.','error',4500);
+  }
+}
+
+
 /* =========================================================
    EVENTS
 ========================================================= */
@@ -3553,6 +3804,12 @@ $('#manageSharingBtn').onclick = () => {
 
 $('#sharingBackBtn').onclick = () => nav('settings');
 $('#sendInviteBtn').onclick = sendLibraryInvite;
+
+// FAMILY LIBRARY
+$('#familySettingsBtn').onclick = () => nav('family');
+$('#familyBackBtn').onclick = () => nav('home');
+$('#createFamilyBtn').onclick = createFamily;
+$('#familyInviteBtn').onclick = inviteFamilyMember;
 
 // MAIN NAV
 $$('nav button').forEach(b =>
