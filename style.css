@@ -515,3 +515,7 @@ nav button.active span {
   min-height: 17px;
 }
 
+
+
+.spineUploadPanel{margin-top:16px;padding:15px;border-radius:14px;background:#fffefa;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.spineUploadPanel h3{margin:0 0 10px;color:#26352f;font-size:15px}.spineUploadPanel p{font-size:13px;line-height:1.45;color:#69737d;margin:10px 0}.spineUploadPreview{min-height:112px;display:flex;align-items:center;justify-content:center;padding:10px;border-radius:10px;background:#f3f0e8}.spineUploadPreview img{height:150px;max-width:100%;object-fit:contain;border-radius:3px;box-shadow:0 3px 8px rgba(0,0,0,.2)}.spineUploadPlaceholder{width:42px;min-height:125px;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;text-align:center;background:linear-gradient(90deg,#244b3f,#356554 45%,#244b3f);box-shadow:2px 3px 7px rgba(0,0,0,.2)}.spineUploadPlaceholder b{font-size:10px;writing-mode:vertical-rl;max-height:90px;overflow:hidden}.spineUploadPlaceholder small{font-size:8px}.spineUploadButtons{display:flex;flex-wrap:wrap;gap:8px}.spineUploadButtons button{flex:1 1 130px;font-size:12px}
