@@ -50,7 +50,9 @@ async function startRealtimeSync(user) {
             added: book.added,
             store: book.store,
             price: book.price,
-            notes: book.notes
+            notes: book.notes,
+            familyId: book.family_id || null,
+            personalVisible: book.personal_visible !== false
           }));
 
           localStorage.setItem(KEY, JSON.stringify(books));
@@ -213,7 +215,15 @@ async function save(){
           added: book.added || Date.now(),
           store: book.store || null,
           price: book.price || null,
-          notes: book.notes || null
+          notes: book.notes || null,
+          family_id:
+            book.familyId !== undefined
+              ? (book.familyId || null)
+              : (remoteBooks.find(row => row.id === book.cloudId)?.family_id || null),
+          personal_visible:
+            book.personalVisible !== undefined
+              ? book.personalVisible !== false
+              : (remoteBooks.find(row => row.id === book.cloudId)?.personal_visible !== false)
         };
       });
 
@@ -2944,7 +2954,9 @@ async function showAppAfterLogin(){
       added:book.added,
       store:book.store,
       price:book.price,
-      notes:book.notes
+      notes:book.notes,
+      familyId:book.family_id || null,
+      personalVisible:book.personal_visible !== false
     }));
 
     localStorage.setItem(KEY,JSON.stringify(books));
