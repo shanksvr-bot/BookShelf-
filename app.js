@@ -2992,6 +2992,10 @@ async function showAppAfterLogin(){
 
     startRealtimeSync(user);
 
+    // Load family membership in the background so book visibility
+    // controls are ready even before the Family screen is opened.
+    loadFamily();
+
     document.body.classList.remove('auth-locked');
 
     document.querySelectorAll('.screen')
@@ -3703,7 +3707,10 @@ async function loadFamily(){
 
     $('#familyBooks').innerHTML = familyBookRows.length
       ? familyBookRows.map(book => `
-          <article class="book">
+          <article class="book"
+            ${book.user_id === user.id
+              ? `onclick="showDetails('${esc(book.local_id || book.id)}')"`
+              : ''}>
             ${book.cover
               ? `<img class="cover" src="${esc(book.cover)}" alt="${esc(book.title)} cover">`
               : '<div class="cover noCover">No cover</div>'}
@@ -3711,6 +3718,7 @@ async function loadFamily(){
               <div class="bookTitle">${esc(book.title || 'Untitled')}</div>
               <div class="author">${esc(book.author || 'Unknown author')}</div>
               <span class="badge">${esc(book.status || 'Owned')}</span>
+              ${book.user_id === user.id ? '<small>Your book · tap to edit</small>' : ''}
             </div>
           </article>
         `).join('')
