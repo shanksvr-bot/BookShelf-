@@ -804,6 +804,303 @@ function openCoverFilePicker(){
   input.click();
 }
 
+/* =========================================================
+   MANUAL COVER PHOTO CROPPING
+========================================================= */
+
+let cropperLibraryPromise = null;
+
+async function loadCropperLibrary(){
+
+  if(window.Cropper)
+    return;
+
+  if(!cropperLibraryPromise){
+
+    cropperLibraryPromise = new Promise((resolve,reject) => {
+
+      if(!document.getElementById('cropperCSS')){
+
+        const css = document.createElement('link');
+        css.id = 'cropperCSS';
+        css.rel = 'stylesheet';
+        css.href = 'https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css';
+
+        document.head.appendChild(css);
+      }
+
+      const script = document.createElement('script');
+
+      script.src =
+        'https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js';
+
+      script.onload = () =>
+        window.Cropper
+          ? resolve()
+          : reject(new Error('Photo cropping library could not load.'));
+
+      script.onerror = () =>
+        reject(new Error('Could not load the photo cropping library.'));
+
+      document.head.appendChild(script);
+    });
+  }
+
+  return cropperLibraryPromise;
+}
+
+
+function cropManualCover(file){
+
+  return new Promise(async (resolve,reject) => {
+
+    let cropper = null;
+    let objectUrl = null;
+    let modal = null;
+    let finished = false;
+
+    const previousOverflow = document.body.style.overflow;
+
+    function cleanup(result){
+
+      if(finished) return;
+      finished = true;
+
+      if(cropper){
+        cropper.destroy();
+        cropper = null;
+      }
+
+      if(objectUrl)
+        URL.revokeObjectURL(objectUrl);
+
+      if(modal)
+        modal.remove();
+
+      document.body.style.overflow = previousOverflow;
+
+      resolve(result);
+    }
+
+    try{
+
+      await loadCropperLibrary();
+
+      modal = document.createElement('div');
+
+      modal.style.cssText = `
+        position:fixed;
+        inset:0;
+        z-index:100000;
+        background:rgba(0,0,0,.88);
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        padding:12px;
+        box-sizing:border-box;
+      `;
+
+      modal.innerHTML = `
+
+        <div style="
+          background:#fff;
+          color:#17212b;
+          width:100%;
+          max-width:520px;
+          max-height:95vh;
+          overflow:auto;
+          border-radius:16px;
+          padding:16px;
+          box-sizing:border-box;
+        ">
+
+          <h2 style="margin:0 0 8px;">
+            Crop Book Cover
+          </h2>
+
+          <p style="
+            font-size:14px;
+            color:#68727a;
+            margin:0 0 14px;
+          ">
+            Move and zoom the photo to fit the front cover.
+          </p>
+
+          <div style="
+            width:100%;
+            max-height:62vh;
+            overflow:hidden;
+            background:#222;
+            border-radius:8px;
+          ">
+
+            <img
+              id="coverCropImage"
+              style="
+                display:block;
+                max-width:100%;
+              "
+            >
+
+          </div>
+
+          <div style="
+            display:flex;
+            gap:8px;
+            margin-top:16px;
+          ">
+
+            <button
+              id="coverCropCancel"
+              class="secondary"
+              style="flex:1;"
+            >
+              Cancel
+            </button>
+
+            <button
+              id="coverCropRotate"
+              class="secondary"
+              style="flex:1;"
+            >
+              ↻ Rotate
+            </button>
+
+            <button
+              id="coverCropUse"
+              class="primary"
+              style="flex:1;"
+            >
+              Use Photo
+            </button>
+
+          </div>
+
+        </div>
+      `;
+
+      document.body.appendChild(modal);
+      document.body.style.overflow = 'hidden';
+
+      const image = modal.querySelector('#coverCropImage');
+
+      objectUrl = URL.createObjectURL(file);
+
+      image.onload = () => {
+
+        try{
+
+          cropper = new Cropper(image, {
+
+            aspectRatio: 2 / 3,
+            viewMode: 1,
+            dragMode: 'move',
+            autoCropArea: 0.92,
+            responsive: true,
+            restore: false,
+            guides: true,
+            center: true,
+            highlight: false,
+            background: false,
+            movable: true,
+            zoomable: true,
+            zoomOnTouch: true,
+            zoomOnWheel: false,
+            rotatable: true,
+            scalable: false,
+            checkOrientation: true
+
+          });
+
+        }catch(error){
+
+          cleanup(null);
+          reject(error);
+        }
+      };
+
+      image.onerror = () => {
+        cleanup(null);
+        reject(new Error('Could not open the selected photo.'));
+      };
+
+      image.src = objectUrl;
+
+      modal.querySelector('#coverCropCancel')
+        .onclick = () => cleanup(null);
+
+      modal.querySelector('#coverCropRotate')
+        .onclick = () => {
+          if(cropper)
+            cropper.rotate(90);
+        };
+
+      modal.querySelector('#coverCropUse')
+        .onclick = () => {
+
+          if(!cropper) return;
+
+          const button =
+            modal.querySelector('#coverCropUse');
+
+          button.disabled = true;
+          button.textContent = 'Preparing…';
+
+          const canvas = cropper.getCroppedCanvas({
+
+            width:600,
+            height:900,
+            imageSmoothingEnabled:true,
+            imageSmoothingQuality:'high',
+            fillColor:'#ffffff'
+
+          });
+
+          canvas.toBlob(blob => {
+
+            if(!blob){
+
+              button.disabled = false;
+              button.textContent = 'Use Photo';
+
+              alert('Could not crop this photo. Please try again.');
+              return;
+            }
+
+            const croppedFile = new File(
+              [blob],
+              'book-cover.jpg',
+              {
+                type:'image/jpeg',
+                lastModified:Date.now()
+              }
+            );
+
+            cleanup(croppedFile);
+
+          },'image/jpeg',0.90);
+        };
+
+    }catch(error){
+
+      if(!finished){
+        if(modal)
+          modal.remove();
+
+        document.body.style.overflow = previousOverflow;
+
+        if(objectUrl)
+          URL.revokeObjectURL(objectUrl);
+
+        finished = true;
+      }
+
+      reject(error);
+    }
+  });
+}
+
+
 async function handleManualCoverSelected(event){
 
   const input = event.target;
@@ -836,34 +1133,49 @@ async function handleManualCoverSelected(event){
         btn.disabled = true;
       });
 
-    const status = document.createElement('p');
-    status.id = 'coverUploadStatus';
-    status.style.cssText =
-      'margin:12px 0;color:#68727a;font-size:14px;';
-    status.textContent = 'Uploading cover…';
-
-    const existing =
-      $('#detailsContent').querySelector('#coverUploadStatus');
-
-    if(existing)
-      existing.remove();
-
-    $('#detailsContent').insertBefore(
-      status,
-      $('#detailsContent').firstChild
+    showAppNotification(
+      'Opening photo editor…',
+      'info'
     );
 
-    const newCover = await uploadManualCover(file);
+    // Open cropping screen.
+    const croppedFile =
+      await cropManualCover(file);
+
+    // User cancelled cropping.
+    if(!croppedFile){
+      showDetails(book.id);
+      return;
+    }
+
+    showAppNotification(
+      'Uploading cropped cover…',
+      'info'
+    );
+
+    // Upload the cropped image using the existing
+    // Supabase Storage upload function.
+    const newCover =
+      await uploadManualCover(croppedFile);
 
     book.cover = newCover;
+
     await save();
 
-    status.textContent = 'Cover saved successfully.';
+    showAppNotification(
+      'Book cover saved successfully!',
+      'success',
+      3000
+    );
+
     showDetails(book.id);
 
   }catch(error){
 
-    console.error('Manual cover upload failed:', error);
+    console.error(
+      'Manual cover upload failed:',
+      error
+    );
 
     alert(
       'Could not save the cover.\n\n' +
