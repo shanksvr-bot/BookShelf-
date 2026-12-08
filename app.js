@@ -73,6 +73,7 @@ let books=[];
 let currentFilter='all';
 let scannerControls=null,zxingReader=null,scanLocked=false,candidateISBN='',candidateHits=0,candidateSince=0,scanVideo=null;
 let shelfCandidates=[], shelfWorker=null;
+let shelfSourceImage='';
 let scanDestination='owned';
 let shelfFamilyMode=false;
 
@@ -1146,7 +1147,7 @@ function cropManualCover(file, aspectRatio=2/3, cropTitle='Crop Book Cover', cro
           const canvas = cropper.getCroppedCanvas({
 
             width:600,
-            height:900,
+            height:Math.round(600 / aspectRatio),
             imageSmoothingEnabled:true,
             imageSmoothingQuality:'high',
             fillColor:'#ffffff'
@@ -2541,6 +2542,7 @@ async function shelfProcess(file){
     const im = await imageFromFile(file);
     const base = canvasFromImage(im,1500);
     const imageData = base.toDataURL('image/jpeg',0.85);
+    shelfSourceImage = imageData;
 
     $('#shelfPreview').src = imageData;
 
@@ -2768,6 +2770,8 @@ function renderShelfResults(){
 
         <div class="resultActions">
 
+          <button class="searchBtn" onclick="useShelfSpinePhoto(${i})">${b.spineImage ? '✓ Update Spine Photo' : '📷 Use Spine Photo'}</button>
+
           ${
             `<button class="addBtn" onclick="toggleShelf(${i})">${b.selected ? '✓ Selected' : (b.existing && b.existing.status === 'Owned' ? 'Select for Family' : 'Select')}</button>`
           }
@@ -2796,6 +2800,64 @@ function renderShelfResults(){
     `;
 
   $('#shelfResults').innerHTML = html;
+}
+
+async function useShelfSpinePhoto(i){
+
+  const candidate = shelfCandidates[i];
+  if(!candidate || !shelfSourceImage){
+    showAppNotification('Take or choose a Shelf Scan photo first.','error',3500);
+    return;
+  }
+
+  try{
+    showAppNotification('Opening spine photo editor…','info');
+
+    const response = await fetch(shelfSourceImage);
+    const blob = await response.blob();
+    const sourceFile = new File([blob],'shelf-scan.jpg',{type:'image/jpeg'});
+
+    const cropped = await cropManualCover(
+      sourceFile,
+      1/5,
+      'Crop Book Spine',
+      'Move and zoom the shelf photo until this book’s spine fills the narrow crop area.'
+    );
+
+    if(!cropped) return;
+
+    showAppNotification('Uploading spine photo…','info');
+    const spineUrl = await uploadManualSpine(cropped);
+
+    const existing = isDuplicate(
+      candidate.isbn || '',
+      candidate.title || '',
+      candidate.author || ''
+    );
+
+    if(existing){
+      existing.spineImage = spineUrl;
+    }else{
+      candidate.spineImage = spineUrl;
+    }
+
+    await save();
+    renderShelfResults();
+
+    showAppNotification(
+      existing ? 'Spine photo saved to the book in your library.' : 'Spine photo saved. It will be added with this book.',
+      'success',
+      4500
+    );
+
+  }catch(error){
+    console.error('Shelf Scan spine photo failed:',error);
+    showAppNotification(
+      'Could not save the spine photo: ' + (error.message || 'Unknown error'),
+      'error',
+      6000
+    );
+  }
 }
 
 function toggleShelf(i){
@@ -2944,6 +3006,7 @@ async function addSelectedShelf(destination='owned'){
         title:String(b.title || '').trim(),
         author:String(b.author || 'Unknown author').trim(),
         cover:b.cover || '',
+        spineImage:b.spineImage || '',
         publisher:b.publisher || '',
         year:b.year || '',
         description:b.description || '',
