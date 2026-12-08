@@ -224,6 +224,18 @@
   </div>
 
   <div class="settingsSection">
+    <h2>Family Library</h2>
+    <div class="settingsCard">
+      <div class="settingsIcon">👨‍👩‍👧</div>
+      <div>
+        <b>Family Library</b>
+        <p>Create a shared collection with your family.</p>
+        <button id="familySettingsBtn" class="secondary small">Open Family Library</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="settingsSection">
     <h2>Sharing</h2>
     <div class="settingsCard">
       <div class="settingsIcon">📚</div>
@@ -300,16 +312,71 @@
 
 </main>
 
+
+<!-- FAMILY LIBRARY SCREEN -->
+<main id="family" class="screen">
+  <div class="pageHead">
+    <button id="familyBackBtn" class="back">‹</button>
+    <h1>Family Library</h1>
+    <span></span>
+  </div>
+
+  <p id="familyStatus">Loading Family Library...</p>
+
+  <div id="familyIncoming" class="settingsSection">
+    <h2>Invitations to Me</h2>
+    <p>No pending invitations.</p>
+  </div>
+
+  <div id="familySetup" class="settingsSection hidden">
+    <h2>Create a Family</h2>
+    <div class="settingsCard" style="display:block;">
+      <p>Create a shared family collection. You'll be its administrator.</p>
+      <input id="newFamilyName" type="text" placeholder="Family name"
+        style="width:100%;padding:12px;margin:8px 0;border-radius:8px;box-sizing:border-box;">
+      <button id="createFamilyBtn" class="primary big">Create Family</button>
+    </div>
+  </div>
+
+  <div id="familyWorkspace" class="hidden">
+    <div class="settingsSection">
+      <h2 id="familyName">Family</h2>
+      <p id="familyMemberCount"></p>
+    </div>
+
+    <div class="settingsSection">
+      <h2>Family Books</h2>
+      <p id="familyBookCount"></p>
+      <div id="familyBooks" class="bookgrid"></div>
+    </div>
+
+    <div class="settingsSection">
+      <h2>Family Members</h2>
+      <div id="familyMembers"></div>
+    </div>
+
+    <div id="familyAdminTools" class="settingsSection hidden">
+      <h2>Invite Family Member</h2>
+      <input id="familyInviteEmail" type="email" placeholder="Email address"
+        style="width:100%;padding:12px;margin:8px 0;border-radius:8px;box-sizing:border-box;">
+      <button id="familyInviteBtn" class="primary big">Create Invitation</button>
+      <h2 style="margin-top:20px;">Pending Invitations</h2>
+      <div id="familySentInvitations"><p>No pending invitations.</p></div>
+    </div>
+  </div>
+</main>
+
 <nav>
   <button data-nav="home" class="active">🏠<span>Home</span></button>
   <button data-nav="library">📚<span>Library</span></button>
   <button data-nav="scan">📷<span>Scan</span></button>
   <button data-nav="want">⭐<span>Want to Buy</span></button>
+  <button data-nav="family">👨‍👩‍👧<span>Family</span></button>
 </nav>
 
 <script src="https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 
 </body>
 </html>
