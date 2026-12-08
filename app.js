@@ -72,6 +72,8 @@ let books=[];
 let currentFilter='all';
 let scannerControls=null,zxingReader=null,scanLocked=false,candidateISBN='',candidateHits=0,candidateSince=0,scanVideo=null;
 let shelfCandidates=[], shelfWorker=null;
+let scanDestination='owned';
+let shelfFamilyMode=false;
 
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 let cloudSaveTimer;
@@ -1631,6 +1633,18 @@ async function lookup(isbn,statusChoice='Owned'){
 
   isbn = cleanISBN(isbn);
 
+  const familyMatch = scanDestination === 'family'
+    ? familyBookRows.find(book => normalizeISBN(book.isbn || '') === normalizeISBN(isbn))
+    : null;
+
+  if(familyMatch){
+    await stopCamera();
+    scanDestination='owned';
+    nav('family');
+    showAppNotification('This book is already in the Family Library.','info',4500);
+    return;
+  }
+
   if(isbn.length !== 10 && isbn.length !== 13){
     alert('Please enter a valid ISBN-10 or ISBN-13.');
     return;
@@ -1641,6 +1655,17 @@ async function lookup(isbn,statusChoice='Owned'){
   let existing = isDuplicate(normalized,'','');
 
   if(existing){
+
+    if(scanDestination === 'family' && currentFamilyId){
+      existing.familyId = currentFamilyId;
+      existing.personalVisible = false;
+      await save();
+      await stopCamera();
+      scanDestination='owned';
+      nav('family');
+      showAppNotification('Existing book added to the Family Library.','success',4500);
+      return;
+    }
 
     await stopCamera();
     showDetails(existing.id);
@@ -1770,11 +1795,23 @@ async function lookup(isbn,statusChoice='Owned'){
       }
     }
 
+    if(scanDestination === 'family'){
+      b.familyId = currentFamilyId;
+      b.personalVisible = false;
+    }
+
     books.unshift(b);
-    save();
+    await save();
 
     await stopCamera();
-    showDetails(b.id);
+    const addedToFamily = scanDestination === 'family';
+    scanDestination='owned';
+    if(addedToFamily){
+      nav('family');
+      showAppNotification('Book added to the Family Library.','success',4000);
+    }else{
+      showDetails(b.id);
+    }
 
   }catch(e){
 
@@ -1800,7 +1837,13 @@ function resetCandidate(){
   candidateSince=0;
 }
 
-async function startCamera(){
+async function startCamera(destination='owned'){
+
+  scanDestination = destination;
+  if(destination === 'family' && !currentFamilyId){
+    showAppNotification('Create or join a Family Library first.','error',4000);
+    return;
+  }
 
   await stopCamera();
   nav('scan');
@@ -2623,11 +2666,13 @@ function renderShelfResults(){
     `;
   });
 
-  html += `
-    <button id="shelfAddSelected" class="primary big" onclick="addSelectedShelf('owned')" style="margin-top:8px">Add Selected to Owned</button>
-    <button id="shelfAddFamily" class="primary big" onclick="addSelectedShelf('family')" style="margin-top:8px" ${currentFamilyId ? '' : 'disabled'}>Add Selected to Family Library</button>
-    ${currentFamilyId ? `<button id="shelfAddBoth" class="big" onclick="addSelectedShelf('both')" style="margin-top:8px">Add to Both Libraries</button>` : '<p class="muted">Create or join a Family Library before adding scanned books to it.</p>'}
-  `;
+  html += shelfFamilyMode
+    ? `<button id="shelfAddFamily" class="primary big" onclick="addSelectedShelf('family')" style="margin-top:8px" ${currentFamilyId ? '' : 'disabled'}>Add Selected to Family Library</button>`
+    : `
+      <button id="shelfAddSelected" class="primary big" onclick="addSelectedShelf('owned')" style="margin-top:8px">Add Selected to Owned</button>
+      <button id="shelfAddFamily" class="primary big" onclick="addSelectedShelf('family')" style="margin-top:8px" ${currentFamilyId ? '' : 'disabled'}>Add Selected to Family Library</button>
+      ${currentFamilyId ? `<button id="shelfAddBoth" class="big" onclick="addSelectedShelf('both')" style="margin-top:8px">Add to Both Libraries</button>` : '<p class="muted">Create or join a Family Library before adding scanned books to it.</p>'}
+    `;
 
   $('#shelfResults').innerHTML = html;
 }
@@ -3864,6 +3909,18 @@ $('#familyBackBtn').onclick = () => nav('home');
 $('#createFamilyBtn').onclick = createFamily;
 $('#familyInviteBtn').onclick = inviteFamilyMember;
 $('#familySearch').oninput = renderFamilyBooks;
+$('#familyScanBookBtn').onclick = () => startCamera('family');
+$('#familyShelfScanBtn').onclick = () => {
+  if(!currentFamilyId){
+    showAppNotification('Create or join a Family Library first.','error',4000);
+    return;
+  }
+  shelfFamilyMode = true;
+  shelfCandidates = [];
+  $('#shelfResults').innerHTML = '';
+  $('#shelfWork').classList.add('hidden');
+  nav('shelf');
+};
 
 // MAIN NAV
 $$('nav button').forEach(b =>
@@ -3879,8 +3936,12 @@ $('#scanLib').onclick = startCamera;
 $('#shelfHome').onclick = () => nav('shelf');
 $('#shelfLib').onclick = () => nav('shelf');
 
-$('#closeScan').onclick = () => nav('home');
-$('#closeShelf').onclick = () => nav('home');
+$('#closeScan').onclick = () => {
+  const returnToFamily = scanDestination === 'family';
+  scanDestination = 'owned';
+  nav(returnToFamily ? 'family' : 'home');
+};
+$('#closeShelf').onclick = () => nav(shelfFamilyMode ? 'family' : 'home');
 
 $('#backDetails').onclick = () => nav('library');
 $('#seeAll').onclick = () => nav('library');
@@ -3892,8 +3953,8 @@ $('#lookupManual').onclick = () =>
 
 
 // SHELF
-$('#chooseShelf').onclick = () => $('#shelfCamera').click();
-$('#uploadShelf').onclick = () => $('#shelfFile').click();
+$('#chooseShelf').onclick = () => { shelfFamilyMode = false; $('#shelfCamera').click(); };
+$('#uploadShelf').onclick = () => { shelfFamilyMode = false; $('#shelfFile').click(); };
 
 $('#shelfCamera').onchange = e => {
   if(e.target.files[0])
