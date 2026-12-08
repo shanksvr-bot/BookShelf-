@@ -3933,8 +3933,8 @@ $$('nav button').forEach(b =>
 $('#scanHome').onclick = startCamera;
 $('#scanLib').onclick = startCamera;
 
-$('#shelfHome').onclick = () => nav('shelf');
-$('#shelfLib').onclick = () => nav('shelf');
+$('#shelfHome').onclick = () => { shelfFamilyMode = false; nav('shelf'); };
+$('#shelfLib').onclick = () => { shelfFamilyMode = false; nav('shelf'); };
 
 $('#closeScan').onclick = () => {
   const returnToFamily = scanDestination === 'family';
@@ -3953,8 +3953,8 @@ $('#lookupManual').onclick = () =>
 
 
 // SHELF
-$('#chooseShelf').onclick = () => { shelfFamilyMode = false; $('#shelfCamera').click(); };
-$('#uploadShelf').onclick = () => { shelfFamilyMode = false; $('#shelfFile').click(); };
+$('#chooseShelf').onclick = () => $('#shelfCamera').click();
+$('#uploadShelf').onclick = () => $('#shelfFile').click();
 
 $('#shelfCamera').onchange = e => {
   if(e.target.files[0])
