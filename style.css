@@ -248,7 +248,7 @@ nav {
   background: #fffefaF2;
   backdrop-filter: blur(16px);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   border-top: 1px solid #ebe6da;
   box-shadow: 0 -4px 16px #244b3f0a;
   z-index: 10;
