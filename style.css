@@ -519,3 +519,152 @@ nav button.active span {
 
 .spineUploadPanel{margin-top:16px;padding:15px;border-radius:14px;background:#fffefa;box-shadow:0 2px 8px rgba(0,0,0,.05)}
 .spineUploadPanel h3{margin:0 0 10px;color:#26352f;font-size:15px}.spineUploadPanel p{font-size:13px;line-height:1.45;color:#69737d;margin:10px 0}.spineUploadPreview{min-height:112px;display:flex;align-items:center;justify-content:center;padding:10px;border-radius:10px;background:#f3f0e8}.spineUploadPreview img{height:150px;max-width:100%;object-fit:contain;border-radius:3px;box-shadow:0 3px 8px rgba(0,0,0,.2)}.spineUploadPlaceholder{width:42px;min-height:125px;padding:8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#fff;text-align:center;background:linear-gradient(90deg,#244b3f,#356554 45%,#244b3f);box-shadow:2px 3px 7px rgba(0,0,0,.2)}.spineUploadPlaceholder b{font-size:10px;writing-mode:vertical-rl;max-height:90px;overflow:hidden}.spineUploadPlaceholder small{font-size:8px}.spineUploadButtons{display:flex;flex-wrap:wrap;gap:8px}.spineUploadButtons button{flex:1 1 130px;font-size:12px}
+
+
+/* =================================
+   REALISTIC BOOKSHELF LIBRARY VIEW
+   ================================= */
+
+.libraryViewToggle{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:2px 0 13px;
+  padding:5px;
+  width:max-content;
+  max-width:100%;
+  border-radius:12px;
+  background:#e9e4d9;
+}
+.libraryViewToggle span{
+  padding:0 5px;
+  color:#68736a;
+  font-size:12px;
+  font-weight:800;
+}
+.libraryViewToggle button{
+  border:0;
+  border-radius:9px;
+  padding:9px 12px;
+  background:transparent;
+  color:#4e5c53;
+  font-size:12px;
+  font-weight:800;
+  white-space:nowrap;
+}
+.libraryViewToggle button.active{
+  background:#244b3f;
+  color:#fff;
+  box-shadow:0 2px 5px rgba(0,0,0,.13);
+}
+.bookShelfWall{
+  display:flex;
+  flex-direction:column;
+  gap:28px;
+  width:100%;
+  padding:14px 0 24px;
+  box-sizing:border-box;
+}
+.bookShelfRow{
+  position:relative;
+  display:flex;
+  align-items:flex-end;
+  gap:5px;
+  min-height:235px;
+  padding:0 13px 16px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  border-radius:5px 5px 2px 2px;
+  background:linear-gradient(180deg,#d8c4a2 0%,#c5a982 76%,#a88459 100%);
+  box-shadow:inset 0 7px 13px rgba(255,255,255,.24),inset 0 -8px 13px rgba(75,42,17,.17);
+  scrollbar-width:thin;
+}
+.bookShelfRow:after{
+  content:"";
+  position:absolute;
+  z-index:2;
+  left:0;
+  right:0;
+  bottom:0;
+  height:15px;
+  background:linear-gradient(180deg,#9c7449,#684629);
+  border-top:2px solid rgba(255,255,255,.28);
+  box-shadow:0 5px 9px rgba(0,0,0,.2);
+  pointer-events:none;
+}
+.shelfBook{
+  position:relative;
+  z-index:1;
+  flex:0 0 var(--spine-width);
+  width:var(--spine-width);
+  height:var(--spine-height);
+  min-width:var(--spine-width);
+  margin:0;
+  padding:10px 5px 9px;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  border:0;
+  border-left:1px solid rgba(255,255,255,.2);
+  border-right:2px solid rgba(0,0,0,.2);
+  border-radius:4px 3px 1px 1px;
+  color:#fff;
+  background:linear-gradient(90deg,rgba(0,0,0,.24),transparent 22%,rgba(255,255,255,.14) 48%,rgba(0,0,0,.18)),var(--spine-color);
+  box-shadow:3px 2px 5px rgba(0,0,0,.3),inset 1px 0 rgba(255,255,255,.22);
+  cursor:pointer;
+  transform-origin:center bottom;
+  transition:transform .32s ease,box-shadow .32s ease,filter .32s ease;
+}
+.shelfBook:nth-child(3n){transform:rotate(-1deg)}
+.shelfBook:nth-child(4n){transform:rotate(1.2deg)}
+.shelfBook:hover{
+  filter:brightness(1.12);
+  box-shadow:5px 7px 12px rgba(0,0,0,.32);
+}
+.shelfBook.pulling{
+  z-index:5;
+  transform:translateY(-24px) translateZ(24px) scale(1.08) rotate(0);
+  filter:brightness(1.16);
+  box-shadow:10px 12px 18px rgba(0,0,0,.35);
+}
+.shelfSpineTitle{
+  writing-mode:vertical-rl;
+  transform:rotate(180deg);
+  max-height:calc(100% - 25px);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-family:Georgia,serif;
+  font-size:11px;
+  line-height:1.15;
+  font-weight:700;
+  letter-spacing:.2px;
+  text-shadow:0 1px 2px rgba(0,0,0,.55);
+}
+.shelfSpineAuthor{
+  writing-mode:vertical-rl;
+  transform:rotate(180deg);
+  max-height:50px;
+  overflow:hidden;
+  font-size:7px;
+  opacity:.88;
+  letter-spacing:.2px;
+}
+.shelfSpineImage{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  border-radius:3px 2px 1px 1px;
+}
+.shelfBook.hasCustomSpine .shelfSpineTitle,
+.shelfBook.hasCustomSpine .shelfSpineAuthor{
+  display:none;
+}
+@media(max-width:420px){
+  .libraryViewToggle{width:100%;box-sizing:border-box}
+  .libraryViewToggle button{flex:1;padding:9px 7px}
+  .bookShelfRow{min-height:215px;gap:4px;padding-left:9px;padding-right:9px}
+}
