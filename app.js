@@ -1494,7 +1494,7 @@ async function removeBook(id){
 
     books = books.filter(x => x.id !== id);
     save();
-    nav(destination === 'family' ? 'family' : 'library');
+    nav('library');
 
   }catch(error){
 
@@ -2853,12 +2853,16 @@ async function addSelectedShelf(destination='owned'){
     renderAll();
 
     setShelfStatus(
+      destination === 'family' ? 'Books added to the Family Library. Cloud sync is being queued…' :
+      destination === 'both' ? 'Books added to both libraries. Cloud sync is being queued…' :
       'Books added to your library. Cloud sync is being queued…',
       100
     );
 
+    const destinationLabel = destination === 'family' ? 'the Family Library' : destination === 'both' ? 'both libraries' : 'Owned';
+
     const summary =
-      `${added} book${added === 1 ? '' : 's'} added to Owned.` +
+      `${added} book${added === 1 ? '' : 's'} added to ${destinationLabel}.` +
       (moved
         ? ` ${moved} existing book${moved === 1 ? '' : 's'} moved to Owned.`
         : '') +
@@ -2878,7 +2882,7 @@ async function addSelectedShelf(destination='owned'){
       6000
     );
 
-    nav('library');
+    nav(destination === 'family' ? 'family' : 'library');
 
   }catch(error){
 
