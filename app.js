@@ -502,6 +502,49 @@ function renderAll(){
 
 
 /* =========================================================
+   LIBRARY VIEW: COVER GRID OR REALISTIC BOOKSHELF
+========================================================= */
+
+function shelfColor(book){
+  const source = String(book.title || book.id || 'Book');
+  let hash = 0;
+  for(let i=0;i<source.length;i++)
+    hash = ((hash << 5) - hash + source.charCodeAt(i)) | 0;
+  const hue = Math.abs(hash) % 360;
+  return `hsl(${hue} 34% 35%)`;
+}
+
+function shelfSpineCard(book,index){
+  const seed = String(book.id || book.title || index);
+  let hash = 0;
+  for(let i=0;i<seed.length;i++)
+    hash = ((hash << 5) - hash + seed.charCodeAt(i)) | 0;
+  const width = 34 + Math.abs(hash % 19);
+  const height = 148 + Math.abs((hash >> 4) % 62);
+  const title = esc(book.title || 'Untitled');
+  const author = esc(book.author || '');
+  const custom = book.spineImage
+    ? `<img class="shelfSpineImage" src="${esc(book.spineImage)}" alt="" onerror="this.style.display='none'">`
+    : '';
+  return `
+    <button class="shelfBook" type="button"
+      style="--spine-width:${width}px;--spine-height:${height}px;--spine-color:${shelfColor(book)}"
+      aria-label="Open ${title}"
+      onclick="openShelfBook('${esc(book.id)}',this)">
+      ${custom}
+      <span class="shelfSpineTitle">${title}</span>
+      ${author ? `<span class="shelfSpineAuthor">${author}</span>` : ''}
+    </button>
+  `;
+}
+
+function openShelfBook(id,element){
+  if(element.classList.contains('pulling')) return;
+  element.classList.add('pulling');
+  setTimeout(() => showDetails(id), 360);
+}
+
+/* =========================================================
    LIBRARY SORTING
 ========================================================= */
 
@@ -581,6 +624,32 @@ function renderLibrary(){
       }
     );
   }
+
+  let viewToggle = $('#libraryViewToggle');
+  if(!viewToggle){
+    viewToggle = document.createElement('div');
+    viewToggle.id = 'libraryViewToggle';
+    viewToggle.className = 'libraryViewToggle';
+    viewToggle.innerHTML = `
+      <span>View</span>
+      <button type="button" data-library-view="grid">▦ Cover Grid</button>
+      <button type="button" data-library-view="shelf">▤ Bookshelf</button>
+    `;
+    sortSelect.parentNode.insertBefore(viewToggle,sortSelect);
+    viewToggle.querySelectorAll('button').forEach(button => {
+      button.addEventListener('click',() => {
+        localStorage.setItem('bookshelfLibraryView',button.dataset.libraryView);
+        renderLibrary();
+      });
+    });
+  }
+
+  const libraryView = localStorage.getItem('bookshelfLibraryView') || 'grid';
+  viewToggle.querySelectorAll('button').forEach(button =>
+    button.classList.toggle('active',button.dataset.libraryView === libraryView)
+  );
+  list.classList.toggle('bookShelfWall',libraryView === 'shelf');
+  list.classList.toggle('bookgrid',libraryView !== 'shelf');
 
   sortSelect.value =
     localStorage.getItem(sortKey) ||
@@ -672,18 +741,26 @@ function renderLibrary(){
       break;
   }
 
-  list.innerHTML =
-    arr.length
-      ? arr.map(card).join('')
-      :
-      `
-        <div class="empty">
-          <b>No matching books</b>
-          <span>
-            Try another search or scan a book.
-          </span>
-        </div>
-      `;
+  if(!arr.length){
+    list.innerHTML = `
+      <div class="empty">
+        <b>No matching books</b>
+        <span>Try another search or scan a book.</span>
+      </div>
+    `;
+  }else if(libraryView === 'shelf'){
+    const rows = [];
+    for(let i=0;i<arr.length;i+=9){
+      rows.push(arr.slice(i,i+9));
+    }
+    list.innerHTML = rows.map((row,rowIndex) => `
+      <div class="bookShelfRow" aria-label="Bookshelf row ${rowIndex+1}">
+        ${row.map((book,index) => shelfSpineCard(book,index)).join('')}
+      </div>
+    `).join('');
+  }else{
+    list.innerHTML = arr.map(card).join('');
+  }
 }
 
 
