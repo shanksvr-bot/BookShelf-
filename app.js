@@ -3577,6 +3577,39 @@ async function viewSharedLibrary(ownerId){
 
 let currentFamilyId = null;
 let currentFamilyRole = null;
+let familyBookRows = [];
+let familyBookUserId = null;
+
+function renderFamilyBooks(){
+
+  const query = ($('#familySearch')?.value || '').trim().toLowerCase();
+
+  const matches = familyBookRows.filter(book =>
+    [book.title,book.author,book.isbn]
+      .some(value => String(value || '').toLowerCase().includes(query))
+  );
+
+  $('#familyBooks').innerHTML = matches.length
+    ? matches.map(book => `
+        <article class="book"
+          ${book.user_id === familyBookUserId
+            ? `onclick="showDetails('${esc(book.local_id || book.id)}')"`
+            : ''}>
+          ${book.cover
+            ? `<img class="cover" src="${esc(book.cover)}" alt="${esc(book.title)} cover">`
+            : '<div class="cover noCover">No cover</div>'}
+          <div class="bookInfo">
+            <div class="bookTitle">${esc(book.title || 'Untitled')}</div>
+            <div class="author">${esc(book.author || 'Unknown author')}</div>
+            <span class="badge">${esc(book.status || 'Owned')}</span>
+            ${book.user_id === familyBookUserId ? '<small>Your book · tap to edit</small>' : ''}
+          </div>
+        </article>
+      `).join('')
+    : familyBookRows.length
+      ? '<div class="empty">No family books match your search.</div>'
+      : '<div class="empty"><b>No family books yet</b>Books shared with your family will appear here.</div>';
+}
 
 async function loadFamily(){
 
@@ -3687,29 +3720,12 @@ async function loadFamily(){
         </div>
       `).join('');
 
-    const familyBookRows = familyBooks || [];
+    familyBookRows = familyBooks || [];
+    familyBookUserId = user.id;
     $('#familyBookCount').textContent =
       familyBookRows.length + ' shared book' +
       (familyBookRows.length === 1 ? '' : 's');
-
-    $('#familyBooks').innerHTML = familyBookRows.length
-      ? familyBookRows.map(book => `
-          <article class="book"
-            ${book.user_id === user.id
-              ? `onclick="showDetails('${esc(book.local_id || book.id)}')"`
-              : ''}>
-            ${book.cover
-              ? `<img class="cover" src="${esc(book.cover)}" alt="${esc(book.title)} cover">`
-              : '<div class="cover noCover">No cover</div>'}
-            <div class="bookInfo">
-              <div class="bookTitle">${esc(book.title || 'Untitled')}</div>
-              <div class="author">${esc(book.author || 'Unknown author')}</div>
-              <span class="badge">${esc(book.status || 'Owned')}</span>
-              ${book.user_id === user.id ? '<small>Your book · tap to edit</small>' : ''}
-            </div>
-          </article>
-        `).join('')
-      : '<div class="empty"><b>No family books yet</b>Books shared with your family will appear here.</div>';
+    renderFamilyBooks();
 
     const pendingForAdmin = (invitations || []).filter(inv =>
       inv.family_id === currentFamilyId &&
@@ -3847,6 +3863,7 @@ $('#familySettingsBtn').onclick = () => nav('family');
 $('#familyBackBtn').onclick = () => nav('home');
 $('#createFamilyBtn').onclick = createFamily;
 $('#familyInviteBtn').onclick = inviteFamilyMember;
+$('#familySearch').oninput = renderFamilyBooks;
 
 // MAIN NAV
 $$('nav button').forEach(b =>
