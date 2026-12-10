@@ -1144,15 +1144,21 @@ function cropManualCover(file, aspectRatio=2/3, cropTitle='Crop Book Cover', cro
           button.disabled = true;
           button.textContent = 'Preparing…';
 
-          const canvas = cropper.getCroppedCanvas({
-
-            width:600,
-            height:Math.round(600 / aspectRatio),
+          const canvasOptions = {
             imageSmoothingEnabled:true,
             imageSmoothingQuality:'high',
             fillColor:'#ffffff'
+          };
 
-          });
+          // Keep the fixed output dimensions for covers and manual spine
+          // uploads, but allow Shelf Scan crops to have independent width
+          // and height when aspectRatio is NaN.
+          if(Number.isFinite(aspectRatio)){
+            canvasOptions.width = 600;
+            canvasOptions.height = Math.round(600 / aspectRatio);
+          }
+
+          const canvas = cropper.getCroppedCanvas(canvasOptions);
 
           canvas.toBlob(blob => {
 
@@ -2819,7 +2825,7 @@ async function useShelfSpinePhoto(i){
 
     const cropped = await cropManualCover(
       sourceFile,
-      1/5,
+      NaN,
       'Crop Book Spine',
       'Move and zoom the shelf photo until this book’s spine fills the narrow crop area.'
     );
