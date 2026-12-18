@@ -1428,8 +1428,9 @@ function showDetails(id){
 
     </div>
 
-    <div class="description">
-      ${esc(b.description || 'No description available.')}
+    <div class="field">
+      <label>Book Title</label>
+      <input id="titleField" type="text" value="${esc(b.title || '')}" placeholder="Enter book title">
     </div>
 <div class="field">
   <label>Author</label>
@@ -1440,6 +1441,9 @@ function showDetails(id){
     placeholder="Enter author name"
   >
 </div>
+    <div class="field"><label>Publisher</label><input id="publisherField" value="${esc(b.publisher || '')}" placeholder="Publisher"></div>
+    <div class="field"><label>Publication Year</label><input id="yearField" value="${esc(b.year || '')}" placeholder="Year"></div>
+    <div class="field"><label>Description</label><textarea id="descriptionField" rows="4" placeholder="Book description">${esc(b.description || '')}</textarea></div>
     ${b.isSharedCopy ? '<div class="field"><small>This is a shared family book. All members can edit or delete it.</small></div>' : `
     <div class="field">
       <label>Book visibility</label>
@@ -1529,7 +1533,11 @@ function saveDetails(id){
   let b = books.find(x => x.id === id);
   if(!b) return;
 
+  b.title = $('#titleField').value.trim() || b.title;
   b.author = $('#authorField').value.trim();
+  b.publisher = $('#publisherField').value.trim();
+  b.year = $('#yearField').value.trim();
+  b.description = $('#descriptionField').value.trim();
   b.store = $('#storeField').value;
   b.price = $('#priceField').value;
   b.notes = $('#notesField').value;
