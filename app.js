@@ -39,6 +39,8 @@ async function startRealtimeSync(user) {
           books = data.map(book => ({
             id: book.local_id || book.id,
             cloudId: book.id,
+            ownerId: book.user_id,
+            isSharedCopy: false,
             isbn: book.isbn,
             title: book.title,
             author: book.author,
@@ -206,8 +208,8 @@ async function save(){
 
         return {
           id: book.cloudId,
-          local_id: String(book.id),
-          user_id: user.id,
+          local_id: book.remoteLocalId || String(book.id),
+          user_id: book.ownerId || user.id,
           isbn: book.isbn || null,
           title: book.title || 'Untitled',
           author: book.author || null,
@@ -232,9 +234,9 @@ async function save(){
         };
       });
 
-      const matchedCount = cloudBooks.filter(row =>
-        remoteBooks.some(remote => remote.id === row.id)
-      ).length;
+      const ownCloudBooks = cloudBooks.filter(row => !books.some(book => book.cloudId === row.id && book.isSharedCopy));
+      const sharedCloudBooks = cloudBooks.filter(row => books.some(book => book.cloudId === row.id && book.isSharedCopy));
+      const matchedCount = ownCloudBooks.filter(row => remoteBooks.some(remote => remote.id === row.id)).length;
 
       if (
         remoteBooks.length > 0 &&
@@ -248,17 +250,14 @@ async function save(){
 
       localStorage.setItem(KEY, JSON.stringify(books));
 
-      if (cloudBooks.length) {
-
-        const { error } =
-          await supabaseClient
-            .from('books')
-            .upsert(
-              cloudBooks,
-              { onConflict: 'id' }
-            );
-
+      if (ownCloudBooks.length) {
+        const { error } = await supabaseClient.from('books').upsert(ownCloudBooks,{onConflict:'id'});
         if (error) throw error;
+      }
+      for(const sharedBook of sharedCloudBooks){
+        const {id,user_id,local_id,family_id,personal_visible,...updates} = sharedBook;
+        const {error} = await supabaseClient.from('books').update(updates).eq('id',id).eq('family_id',family_id);
+        if(error) throw error;
       }
 
     } catch (error) {
@@ -373,7 +372,7 @@ function esc(s=''){
 
 function counts(){
 
-  const personalBooks = books.filter(b => b.personalVisible !== false);
+  const personalBooks = books.filter(b => !b.isSharedCopy && b.personalVisible !== false);
 
   let o =
     personalBooks.filter(b => b.status === 'Owned').length;
@@ -1441,6 +1440,7 @@ function showDetails(id){
     placeholder="Enter author name"
   >
 </div>
+    ${b.isSharedCopy ? '<div class="field"><small>This is a shared family book. All members can edit or delete it.</small></div>' : `
     <div class="field">
       <label>Book visibility</label>
       <select id="bookVisibility"
@@ -1453,7 +1453,7 @@ function showDetails(id){
       ${!currentFamilyId
         ? '<small>Join or create a Family Library to share this book.</small>'
         : '<small>Choose where this book appears.</small>'}
-    </div>
+    </div>`}
 
     <div class="field">
       <label>Where I bought it</label>
@@ -1534,7 +1534,7 @@ function saveDetails(id){
   b.price = $('#priceField').value;
   b.notes = $('#notesField').value;
 
-  if(currentFamilyId){
+  if(currentFamilyId && !b.isSharedCopy && $('#bookVisibility')){
     const visibility = $('#bookVisibility').value;
     if(visibility === 'personal'){
       b.familyId = null;
@@ -1611,20 +1611,24 @@ async function removeBook(id){
         );
       }
 
-      const { error } =
-        await supabaseClient
-          .from('books')
-          .delete()
-          .eq('id', book.cloudId)
-          .eq('user_id', user.id);
+      let deleteQuery = supabaseClient.from('books').delete().eq('id',book.cloudId);
+      if(!book.isSharedCopy) deleteQuery = deleteQuery.eq('user_id',user.id);
+      const {error} = await deleteQuery;
 
       if(error)
         throw error;
     }
 
     books = books.filter(x => x.id !== id);
-    save();
-    nav('library');
+    if(book.isSharedCopy){
+      familyBookRows = familyBookRows.filter(row => row.id !== book.cloudId);
+      renderFamilyBooks();
+      $('#familyBookCount').textContent = familyBookRows.length + ' shared book' + (familyBookRows.length === 1 ? '' : 's');
+      nav('family');
+    }else{
+      save();
+      nav('library');
+    }
 
   }catch(error){
 
@@ -3193,6 +3197,8 @@ async function showAppAfterLogin(){
     books = cloudBooks.map(book => ({
       id:book.local_id || book.id,
       cloudId:book.id,
+      ownerId:book.user_id,
+      isSharedCopy:false,
       isbn:book.isbn,
       title:book.title,
       author:book.author,
@@ -3816,6 +3822,17 @@ let currentFamilyRole = null;
 let familyBookRows = [];
 let familyBookUserId = null;
 
+async function openFamilyBook(cloudId){
+  const row = familyBookRows.find(item => item.id === cloudId);
+  if(!row) return;
+  let book = books.find(item => item.cloudId === cloudId);
+  if(!book){
+    book = {id:'family_'+row.id,cloudId:row.id,remoteLocalId:row.local_id || row.id,ownerId:row.user_id,isSharedCopy:true,isbn:row.isbn || '',title:row.title || 'Untitled',author:row.author || '',cover:row.cover || '',spineImage:row.spine_image || '',publisher:row.publisher || '',year:row.year || '',description:row.description || '',status:row.status || 'Owned',added:row.added || Date.now(),store:row.store || '',price:row.price || '',notes:row.notes || '',familyId:row.family_id,personalVisible:false};
+    books.push(book);
+  }
+  showDetails(book.id);
+}
+
 function renderFamilyBooks(){
 
   const query = ($('#familySearch')?.value || '').trim().toLowerCase();
@@ -3828,9 +3845,7 @@ function renderFamilyBooks(){
   $('#familyBooks').innerHTML = matches.length
     ? matches.map(book => `
         <article class="book"
-          ${book.user_id === familyBookUserId
-            ? `onclick="showDetails('${esc(book.local_id || book.id)}')"`
-            : ''}>
+          onclick="openFamilyBook('${esc(book.id)}')">
           ${book.cover
             ? `<img class="cover" src="${esc(book.cover)}" alt="${esc(book.title)} cover">`
             : '<div class="cover noCover">No cover</div>'}
@@ -3838,7 +3853,7 @@ function renderFamilyBooks(){
             <div class="bookTitle">${esc(book.title || 'Untitled')}</div>
             <div class="author">${esc(book.author || 'Unknown author')}</div>
             <span class="badge">${esc(book.status || 'Owned')}</span>
-            ${book.user_id === familyBookUserId ? '<small>Your book · tap to edit</small>' : ''}
+            <small>Shared book · tap to edit</small>
           </div>
         </article>
       `).join('')
