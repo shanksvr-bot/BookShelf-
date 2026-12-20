@@ -1328,7 +1328,24 @@ function showDetails(id){
   if(!b) return;
 
   // Return to the library where this book was opened.
-  detailsReturnScreen = b.isSharedCopy ? 'family' : 'library';
+  // Capture the position only when entering Details, not when refreshing
+  // the details view after saving or changing a photo.
+  const activeScreen = document.querySelector('.screen.active');
+  if(activeScreen && activeScreen.id !== 'details'){
+    detailsReturnScreen = b.isSharedCopy ? 'family' : 'library';
+    detailsReturnScrollState = {
+      windowY: window.scrollY,
+      screen: activeScreen,
+      screenTop: activeScreen.scrollTop,
+      nested: [...activeScreen.querySelectorAll('*')]
+        .filter(element => {
+          const style = getComputedStyle(element);
+          return (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+            element.scrollHeight > element.clientHeight + 5;
+        })
+        .map(element => ({element,top:element.scrollTop}))
+    };
+  }
 
   $('#detailsContent').innerHTML = `
 
@@ -3833,6 +3850,7 @@ let currentFamilyRole = null;
 let familyBookRows = [];
 let familyBookUserId = null;
 let detailsReturnScreen = 'library';
+let detailsReturnScrollState = null;
 
 async function openFamilyBook(cloudId){
   const row = familyBookRows.find(item => item.id === cloudId);
@@ -4161,7 +4179,19 @@ $('#closeScan').onclick = () => {
 };
 $('#closeShelf').onclick = () => nav(shelfFamilyMode ? 'family' : 'home');
 
-$('#backDetails').onclick = () => nav(detailsReturnScreen);
+$('#backDetails').onclick = () => {
+  const savedPosition = detailsReturnScrollState;
+  nav(detailsReturnScreen);
+  if(savedPosition){
+    requestAnimationFrame(() => {
+      window.scrollTo({top:savedPosition.windowY,behavior:'instant'});
+      if(savedPosition.screen) savedPosition.screen.scrollTop = savedPosition.screenTop;
+      savedPosition.nested.forEach(item => {
+        if(item.element.isConnected) item.element.scrollTop = item.top;
+      });
+    });
+  }
+};
 $('#seeAll').onclick = () => nav('library');
 
 $('#search').oninput = renderLibrary;
