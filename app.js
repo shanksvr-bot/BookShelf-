@@ -1327,6 +1327,9 @@ function showDetails(id){
   let b = books.find(x => x.id === id);
   if(!b) return;
 
+  // Return to the library where this book was opened.
+  detailsReturnScreen = b.isSharedCopy ? 'family' : 'library';
+
   $('#detailsContent').innerHTML = `
 
     <div class="detailHero">
@@ -3829,6 +3832,7 @@ let currentFamilyId = null;
 let currentFamilyRole = null;
 let familyBookRows = [];
 let familyBookUserId = null;
+let detailsReturnScreen = 'library';
 
 async function openFamilyBook(cloudId){
   const row = familyBookRows.find(item => item.id === cloudId);
@@ -4157,7 +4161,7 @@ $('#closeScan').onclick = () => {
 };
 $('#closeShelf').onclick = () => nav(shelfFamilyMode ? 'family' : 'home');
 
-$('#backDetails').onclick = () => nav('library');
+$('#backDetails').onclick = () => nav(detailsReturnScreen);
 $('#seeAll').onclick = () => nav('library');
 
 $('#search').oninput = renderLibrary;
